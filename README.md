@@ -49,3 +49,5 @@ Not implemented yet. Setup instructions will be added with the first code.
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): components, Telegram integration, data
   model, anti-fraud, event lifecycle and roadmap
+- [TECHNICAL_PLAN.md](TECHNICAL_PLAN.md): MVP build plan, milestones, and a
+  guide to every concept the project uses
