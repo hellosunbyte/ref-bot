@@ -45,6 +45,17 @@ the bot token in a `VITE_` variable: those variables are public browser code.
   transitions, SQL rankings, stay verification, deterministic winners, bot
   announcements, link revocation, and a recoverable BullMQ worker. HTTP,
   Postgres, and Redis integration tests cover the complete event flow.
+- M4 — Responsive Mini App: community overview, event forms, live dashboard,
+  participant links and rankings, native share cards, final winners, error and
+  empty states, dark theme, and desktop/mobile browser tests.
+
+The Mini App uses Telegram's official JavaScript bridge directly. Browser
+builds use the shared package's `module` entry; Node uses its compiled `main`.
+Tests intercept Telegram and API requests only inside the test browser. There
+is no demo login or authentication bypass in the application.
+
+Run browser tests with `bun run test:e2e`. They use installed Google Chrome.
+On Linux CI, install Chrome first with `bunx playwright install --with-deps chrome`.
 
 Integration tests use a separate database ending in `_test`. For local setup:
 

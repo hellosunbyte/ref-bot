@@ -88,4 +88,36 @@ export class ParticipantsService {
       throw error;
     }
   }
+
+  async prepareShare(shortId: string, userId: number) {
+    const participant = await this.getLink(shortId, userId);
+    const event = await this.db.event.findUniqueOrThrow({
+      where: { shortId },
+      include: { chat: true },
+    });
+    // Prepared messages are bound to the authenticated Telegram user. The
+    // Mini App receives only an opaque share ID, never the bot token.
+    return this.telegram.api.savePreparedInlineMessage(
+      userId,
+      {
+        type: 'article',
+        id: `invite-${participant.id}`,
+        title: event.title,
+        description: `Join ${event.chat.title}`,
+        input_message_content: {
+          message_text: `${event.title}\n\nJoin me in ${event.chat.title}:\n${participant.inviteLink}`,
+        },
+        reply_markup: {
+          inline_keyboard: [
+            [{ text: 'Join the community', url: participant.inviteLink }],
+          ],
+        },
+      },
+      {
+        allow_user_chats: true,
+        allow_group_chats: true,
+        allow_channel_chats: true,
+      },
+    );
+  }
 }
