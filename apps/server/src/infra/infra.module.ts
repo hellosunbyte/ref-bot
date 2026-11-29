@@ -8,6 +8,7 @@ import {
 import { Redis } from 'ioredis';
 import { EnvService } from '../config/env';
 import { PrismaService } from './prisma.service';
+import { Clock } from './clock';
 
 @Injectable()
 export class RedisService implements OnModuleDestroy {
@@ -28,7 +29,7 @@ export class RedisService implements OnModuleDestroy {
 // Infrastructure is global so feature modules share one connection pool each.
 @Global()
 @Module({
-  providers: [EnvService, PrismaService, RedisService],
-  exports: [EnvService, PrismaService, RedisService],
+  providers: [EnvService, PrismaService, RedisService, Clock],
+  exports: [EnvService, PrismaService, RedisService, Clock],
 })
 export class InfraModule {}

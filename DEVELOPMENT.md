@@ -37,6 +37,10 @@ the bot token in a `VITE_` variable: those variables are public browser code.
 - M1 — Postgres schema and migrations, durable update inbox and action outbox,
   database constraints, validated configuration, Mini App authentication, API
   error handling, health checks, and real-database constraint tests.
+- M2 — Telegram polling/webhook reception, chat permissions and migrations,
+  personal links, join-request/direct-join attribution, existing-member rules,
+  first-credit deduplication, and leave handling. The next milestone adds the
+  worker that consumes the durable inbox and sends queued bot actions.
 
 Integration tests use a separate database ending in `_test`. For local setup:
 

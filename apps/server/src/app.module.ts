@@ -8,6 +8,7 @@ import {
 import { InfraModule, RedisService } from './infra/infra.module';
 import { PrismaService } from './infra/prisma.service';
 import { AuthModule } from './auth/auth.module';
+import { TelegramModule } from './telegram/telegram.module';
 
 @Controller('health')
 class HealthController {
@@ -29,5 +30,8 @@ class HealthController {
   }
 }
 
-@Module({ imports: [InfraModule, AuthModule], controllers: [HealthController] })
+@Module({
+  imports: [InfraModule, AuthModule, TelegramModule],
+  controllers: [HealthController],
+})
 export class AppModule {}
