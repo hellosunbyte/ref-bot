@@ -41,6 +41,10 @@ the bot token in a `VITE_` variable: those variables are public browser code.
   personal links, join-request/direct-join attribution, existing-member rules,
   first-credit deduplication, and leave handling. The next milestone adds the
   worker that consumes the durable inbox and sends queued bot actions.
+- M3 — Admin event API, live resource authorization, publishing and lifecycle
+  transitions, SQL rankings, stay verification, deterministic winners, bot
+  announcements, link revocation, and a recoverable BullMQ worker. HTTP,
+  Postgres, and Redis integration tests cover the complete event flow.
 
 Integration tests use a separate database ending in `_test`. For local setup:
 

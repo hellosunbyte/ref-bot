@@ -18,6 +18,9 @@ export class TelegramService {
   get api() {
     return this.bot.api;
   }
+  get botId() {
+    return Number(this.env.values.BOT_TOKEN.split(':')[0]);
+  }
   appLink(shortId?: string) {
     const { BOT_USERNAME, TMA_SHORT_NAME } = this.env.values;
     return `https://t.me/${BOT_USERNAME}/${TMA_SHORT_NAME}?startapp=${shortId ? `e_${shortId}` : 'admin'}`;

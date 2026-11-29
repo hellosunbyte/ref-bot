@@ -1,4 +1,9 @@
-import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+} from '@nestjs/common';
 import { PrismaService } from '../infra/prisma.service';
 import { TelegramService } from './telegram.service';
 import { isAdmin } from './membership';
@@ -21,6 +26,32 @@ export class ChatsService {
     if (!isAdmin(member))
       throw new ForbiddenException(
         'You must be an administrator of this chat.',
+      );
+  }
+
+  async ensureReady(chatId: bigint) {
+    const chat = await this.db.chat.findUniqueOrThrow({
+      where: { id: chatId },
+    });
+    const member = await this.telegram.api.getChatMember(
+      String(chatId),
+      this.telegram.botId,
+    );
+    const admin = member.status === 'administrator';
+    const canInvite = admin && member.can_invite_users;
+    const canPost =
+      chat.type !== 'channel' || (admin && member.can_post_messages === true);
+    await this.db.chat.update({
+      where: { id: chatId },
+      data: {
+        canInvite,
+        canPost,
+        botStatus: canInvite && canPost ? 'active' : 'no_rights',
+      },
+    });
+    if (!canInvite || !canPost)
+      throw new ConflictException(
+        'Restore the bot’s invite and posting permissions first.',
       );
   }
 
