@@ -6,9 +6,11 @@ into both apps, so input validation and response types have one definition.
 
 ## Feature workflow
 
-Each feature starts from `dev` and has its own `feature/*` branch. Each milestone
-gets a descriptive commit. Tested features can be merged into local `dev` once
-the branch workflow has been agreed. Remote pushes and deployment are separate.
+Features use stacked `feature/*` branches. The first starts from `dev`; each
+later feature starts from the last completed branch and opens a PR against it.
+Review and merge PRs in order. Once a parent is merged, retarget its child's PR
+to `dev` before merging. Each milestone gets a descriptive commit. Implementation
+continues without waiting for merges; deployment is a separate step.
 
 Comments explain why a decision matters and how the important parts work. Tests
 are examples of the behavior we promise, including failure cases.
@@ -19,6 +21,7 @@ are examples of the behavior we promise, including failure cases.
 bun install
 docker compose up -d
 cp .env.example .env
+bun run db:deploy
 bun run dev:server
 bun run dev:tma
 bun run check
@@ -31,6 +34,20 @@ the bot token in a `VITE_` variable: those variables are public browser code.
 
 - M0 — Bun workspace, strict TypeScript, shared validation, NestJS and React
   entry points, local Postgres/Redis, automated checks.
+- M1 — Postgres schema and migrations, durable update inbox and action outbox,
+  database constraints, validated configuration, Mini App authentication, API
+  error handling, health checks, and real-database constraint tests.
+
+Integration tests use a separate database ending in `_test`. For local setup:
+
+```sh
+docker compose exec -T postgres psql -U refbot -d postgres -c 'CREATE DATABASE refbot_test;'
+DATABASE_URL=postgresql://refbot:refbot_local@localhost:5433/refbot_test bun run db:deploy
+bun run test:integration
+```
+
+Use `TEST_DATABASE_URL` to select another test database. Never point tests at
+production. CI creates and migrates its own Postgres database automatically.
 
 The complete MVP scope is in `TECHNICAL_PLAN.md`. The architecture document also
 describes features planned for later; it is not a promise that those features

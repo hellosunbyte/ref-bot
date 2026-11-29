@@ -3,6 +3,22 @@ on: [push, pull_request]
 jobs:
   check:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: refbot
+          POSTGRES_PASSWORD: refbot_local
+          POSTGRES_DB: refbot_test
+        ports: ['5433:5432']
+        options: >-
+          --health-cmd "pg_isready -U refbot -d refbot_test"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6380:6379']
+    env:
+      DATABASE_URL: postgresql://refbot:refbot_local@localhost:5433/refbot_test
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -13,3 +29,5 @@ jobs:
           node-version: 22
       - run: bun install --frozen-lockfile
       - run: bun run check
+      - run: bun run db:deploy
+      - run: bun run test:integration
