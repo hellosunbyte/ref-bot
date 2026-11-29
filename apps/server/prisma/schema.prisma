@@ -1,0 +1,170 @@
+// Prisma generates the typed database client from this file. @map keeps SQL
+// names readable while TypeScript uses camelCase. IDs are strings at the API.
+generator client {
+  provider = "prisma-client"
+  output = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum EventStatus {
+  draft
+  scheduled
+  active
+  ended
+  finalized
+  cancelled
+}
+
+enum ReferralStatus {
+  pending_approval
+  pending_stay
+  verified
+  left
+  rejected
+}
+
+model TgUser {
+  id BigInt @id
+  firstName String @map("first_name")
+  username String?
+  firstSeenAt DateTime @default(now()) @map("first_seen_at") @db.Timestamptz
+  lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.Timestamptz
+  @@map("tg_user")
+}
+
+model Chat {
+  id BigInt @id
+  type String
+  title String
+  username String?
+  botStatus String @map("bot_status")
+  canInvite Boolean @default(false) @map("can_invite")
+  canPost Boolean @default(false) @map("can_post")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  admins ChatAdmin[]
+  events Event[]
+  seen ChatMemberSeen[]
+  @@map("chat")
+}
+
+model ChatAdmin {
+  chatId BigInt @map("chat_id")
+  userId BigInt @map("user_id")
+  refreshedAt DateTime @default(now()) @map("refreshed_at") @db.Timestamptz
+  chat Chat @relation(fields: [chatId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  @@id([chatId, userId])
+  @@index([userId])
+  @@map("chat_admin")
+}
+
+model Event {
+  id String @id @default(uuid()) @db.Uuid
+  shortId String @unique @map("short_id")
+  chatId BigInt @map("chat_id")
+  createdById BigInt @map("created_by_id")
+  title String
+  status EventStatus @default(draft)
+  startsAt DateTime @map("starts_at") @db.Timestamptz
+  endsAt DateTime @map("ends_at") @db.Timestamptz
+  // Ending early changes the cutoff, while preserving the advertised end time.
+  cutoffAt DateTime @map("cutoff_at") @db.Timestamptz
+  minStayHours Int @map("min_stay_hours")
+  winnerCount Int @map("winner_count")
+  prizeText String @default("") @map("prize_text")
+  useJoinRequests Boolean @default(true) @map("use_join_requests")
+  announceMessageId Int? @map("announce_message_id")
+  finalizedAt DateTime? @map("finalized_at") @db.Timestamptz
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  chat Chat @relation(fields: [chatId], references: [id], onUpdate: Cascade)
+  participants Participant[]
+  referrals Referral[]
+  winners Winner[]
+  @@index([status, startsAt])
+  @@index([status, cutoffAt])
+  @@map("event")
+}
+
+model Participant {
+  id String @id @default(uuid()) @db.Uuid
+  eventId String @map("event_id") @db.Uuid
+  userId BigInt @map("user_id")
+  inviteLink String @unique @map("invite_link")
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  event Event @relation(fields: [eventId], references: [id])
+  referrals Referral[]
+  @@unique([eventId, userId])
+  @@map("participant")
+}
+
+model Referral {
+  id String @id @default(uuid()) @db.Uuid
+  eventId String @map("event_id") @db.Uuid
+  participantId String @map("participant_id") @db.Uuid
+  referredUserId BigInt @map("referred_user_id")
+  status ReferralStatus
+  rejectReason String? @map("reject_reason")
+  requestedAt DateTime? @map("requested_at") @db.Timestamptz
+  joinedAt DateTime? @map("joined_at") @db.Timestamptz
+  eligibleAt DateTime? @map("eligible_at") @db.Timestamptz
+  verifiedAt DateTime? @map("verified_at") @db.Timestamptz
+  leftAt DateTime? @map("left_at") @db.Timestamptz
+  event Event @relation(fields: [eventId], references: [id])
+  participant Participant @relation(fields: [participantId], references: [id])
+  @@unique([eventId, referredUserId])
+  @@index([status, eligibleAt])
+  @@index([participantId, status])
+  @@map("referral")
+}
+
+model ChatMemberSeen {
+  chatId BigInt @map("chat_id")
+  userId BigInt @map("user_id")
+  firstSeenAt DateTime @map("first_seen_at") @db.Timestamptz
+  chat Chat @relation(fields: [chatId], references: [id], onUpdate: Cascade, onDelete: Cascade)
+  @@id([chatId, userId])
+  @@map("chat_member_seen")
+}
+
+model Winner {
+  eventId String @map("event_id") @db.Uuid
+  userId BigInt @map("user_id")
+  rank Int
+  verifiedCount Int @map("verified_count")
+  event Event @relation(fields: [eventId], references: [id])
+  @@id([eventId, userId])
+  @@unique([eventId, rank])
+  @@map("winner")
+}
+
+// Receiving an update and recording it are one durable operation. Redis jobs
+// wake the worker, but a missing Redis job can always be rebuilt from this table.
+model TelegramUpdate {
+  id BigInt @id
+  payload Json
+  receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz
+  processedAt DateTime? @map("processed_at") @db.Timestamptz
+  attempts Int @default(0)
+  lastError String? @map("last_error")
+  @@index([processedAt, receivedAt])
+  @@map("telegram_update")
+}
+
+// Telegram sends cannot be part of a SQL transaction. Store the intention here
+// in the same transaction as the state change, then send it from the worker.
+model Outbox {
+  id String @id @default(uuid()) @db.Uuid
+  key String @unique
+  kind String
+  payload Json
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  completedAt DateTime? @map("completed_at") @db.Timestamptz
+  attempts Int @default(0)
+  nextAttemptAt DateTime @default(now()) @map("next_attempt_at") @db.Timestamptz
+  @@index([completedAt, nextAttemptAt])
+  @@map("outbox")
+}

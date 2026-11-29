@@ -1,12 +1,33 @@
-import { Controller, Get, Module } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Inject,
+  Module,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { InfraModule, RedisService } from './infra/infra.module';
+import { PrismaService } from './infra/prisma.service';
+import { AuthModule } from './auth/auth.module';
 
 @Controller('health')
 class HealthController {
+  constructor(
+    @Inject(PrismaService) private readonly db: PrismaService,
+    @Inject(RedisService) private readonly redis: RedisService,
+  ) {}
   @Get()
-  health() {
-    return { status: 'ok' };
+  async health() {
+    try {
+      await Promise.all([
+        this.db.$queryRaw`SELECT 1`,
+        this.redis.client.ping(),
+      ]);
+      return { status: 'ok' };
+    } catch {
+      throw new ServiceUnavailableException('Database or queue unavailable.');
+    }
   }
 }
 
-@Module({ controllers: [HealthController] })
+@Module({ imports: [InfraModule, AuthModule], controllers: [HealthController] })
 export class AppModule {}
