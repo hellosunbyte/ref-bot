@@ -1,0 +1,10 @@
+bun.lock
+node_modules
+dist
+coverage
+apps/server/src/generated
+playwright-report
+test-results
+# Preserve the original learning guides; new code and docs use Prettier.
+ARCHITECTURE.md
+TECHNICAL_PLAN.md
