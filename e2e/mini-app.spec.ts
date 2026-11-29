@@ -1,5 +1,46 @@
 import { expect, test, type Page } from '@playwright/test';
 
+test('dark Telegram theme preserves a readable participant view', async ({
+  page,
+}, testInfo) => {
+  await mockTelegram(page, 'dark');
+  await page.goto('/e/Circle26');
+  await expect(
+    page.getByRole('button', { name: 'Get my invite link' }),
+  ).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(
+    page.getByRole('heading', { name: /Grow your circle/ }),
+  ).toHaveCSS('color', 'rgb(224, 232, 217)');
+  await expect(page.locator('html')).toHaveCSS(
+    'background-color',
+    'rgb(23, 37, 29)',
+  );
+  await page.screenshot({
+    path: testInfo.outputPath('dark.png'),
+    fullPage: true,
+  });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+});
+
+test('a new admin receives actionable community setup guidance', async ({
+  page,
+}) => {
+  await mockTelegram(page);
+  await page.route('**/api/chats', (route) => route.fulfill({ json: [] }));
+  await page.goto('/admin');
+  await expect(
+    page.getByRole('heading', { name: 'Your first community starts here' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Refresh communities' }),
+  ).toBeVisible();
+});
+
 // Fixtures are intercepted inside the test browser. Production code always
 // talks to the real API and has no demo identity or authentication bypass.
 const chat = {
@@ -66,11 +107,11 @@ const leaderboard = names.map((name, index) => ({
   reachedAt: null,
 }));
 
-async function mockTelegram(page: Page) {
+async function mockTelegram(page: Page, theme: 'light' | 'dark' = 'light') {
   await page.route('https://telegram.org/js/telegram-web-app.js', (route) =>
     route.fulfill({
       contentType: 'text/javascript',
-      body: `window.Telegram = { WebApp: { initData: 'test-browser-only', initDataUnsafe: {}, colorScheme: 'light', ready(){}, expand(){}, openTelegramLink(url){ window.__sharedUrl = url; }, shareMessage(id, done){ if(done) done(true); }, BackButton: { show(){},hide(){},onClick(){},offClick(){} } } };`,
+      body: `window.Telegram = { WebApp: { initData: 'test-browser-only', initDataUnsafe: {}, colorScheme: '${theme}', ready(){}, expand(){}, openTelegramLink(url){ window.__sharedUrl = url; }, shareMessage(id, done){ if(done) done(true); }, BackButton: { show(){},hide(){},onClick(){},offClick(){} } } };`,
     }),
   );
   let hasLink = false;
@@ -138,7 +179,7 @@ test('admin can view the dashboard and confirm ending early', async ({
   await expect(page.getByRole('table')).toBeVisible();
   await expect(page.getByText('Amelia Chen')).toBeVisible();
   await page.screenshot({
-    path: `/private/tmp/refbot-admin-${testInfo.project.name}.png`,
+    path: testInfo.outputPath('admin.png'),
     fullPage: true,
   });
   await page.getByRole('button', { name: 'End invites early' }).click();
@@ -195,7 +236,7 @@ test('participant gets a link and shares a native Telegram card', async ({
     'Your invite is on its way.',
   );
   await page.screenshot({
-    path: `/private/tmp/refbot-participant-${testInfo.project.name}.png`,
+    path: testInfo.outputPath('participant.png'),
     fullPage: true,
   });
   expect(

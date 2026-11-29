@@ -7,8 +7,8 @@
     BlinkMacSystemFont,
     'Segoe UI',
     sans-serif;
-  color: #22372c;
-  background: #f6f7f2;
+  color: var(--text);
+  background: var(--bg);
   font-synthesis: none;
   --bg: #f6f7f2;
   --surface: #fff;
@@ -1885,6 +1885,20 @@ dialog .actions {
   .back-link {
     margin-bottom: 20px;
     font-size: 10px;
+  }
+}
+/* Keep main actions easy to tap and avoid iOS zooming into small form text. */
+.button {
+  min-height: 44px;
+}
+@media (max-width: 440px) {
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+  .field input,
+  .field textarea,
+  .invite-content input {
+    font-size: 16px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

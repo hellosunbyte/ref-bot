@@ -29,6 +29,7 @@ export const FINALIZATION_GRACE_MS = 10 * 60000;
 
 @Injectable()
 export class WorkflowService {
+  private readonly startedAt: Date;
   private readonly logger = new Logger(WorkflowService.name);
   constructor(
     @Inject(PrismaService) private readonly db: PrismaService,
@@ -38,7 +39,9 @@ export class WorkflowService {
     @Inject(EventsService) private readonly events: EventsService,
     @Inject(LeaderboardService)
     private readonly leaderboard: LeaderboardService,
-  ) {}
+  ) {
+    this.startedAt = this.clock.now();
+  }
 
   async run() {
     // Process membership evidence before making scoring decisions. If there is
@@ -136,7 +139,14 @@ export class WorkflowService {
             current.cutoffAt.getTime() +
             current.minStayHours * 3600000 +
             FINALIZATION_GRACE_MS;
-          if (current.status !== 'ended' || now.getTime() < readyAt) return;
+          // After a restart, allow Telegram's pending deliveries to catch up
+          // before finalizing an event whose original grace period already passed.
+          const caughtUpAt = this.startedAt.getTime() + FINALIZATION_GRACE_MS;
+          if (
+            current.status !== 'ended' ||
+            now.getTime() < Math.max(readyAt, caughtUpAt)
+          )
+            return;
           if (await tx.telegramUpdate.count({ where: { processedAt: null } }))
             return;
           if (
@@ -320,9 +330,13 @@ export class WorkflowService {
         action.kind === 'announce'
           ? `${event.title}\n\nInvite friends and earn credit after they stay ${event.minStayHours} hours. Existing members and rejoins don’t count. Verified credit stays earned after later departures. Ties go to whoever reached the score first.\n\n${event.prizeText ? `Prizes: ${event.prizeText}\n` : ''}Ends: ${event.cutoffAt.toISOString()}\nEvent code: ${event.shortId}\n\nGet your personal link below, or send /mylink ${event.shortId} to the bot.`
           : `${event.title} — final results\n\n${winners.length ? winners.map((w) => `${w.rank}. ${w.name}: ${w.verifiedCount} verified invites`).join('\n') : 'No qualifying referrals this time.'}\n\nThank you for growing the community.`;
+      const boundedText =
+        text.length > 4000
+          ? `${text.slice(0, 3900)}\n\nSee the complete results in the Mini App.`
+          : text;
       const sent = await this.telegram.api.sendMessage(
         String(event.chatId),
-        text,
+        boundedText,
         {
           reply_markup: {
             inline_keyboard: [

@@ -9,7 +9,8 @@
     "typecheck": "bun run db:generate && tsc -p tsconfig.json --noEmit",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
-    "db:deploy": "prisma migrate deploy"
+    "db:deploy": "prisma migrate deploy",
+    "diagnose": "tsx src/scripts/diagnose.ts"
   },
   "dependencies": {
     "@grammyjs/auto-retry": "^2.0.2",
@@ -22,6 +23,7 @@
     "@refbot/shared": "workspace:*",
     "bullmq": "^6.7.10",
     "dotenv": "^17.2.3",
+    "express": "^5",
     "grammy": "^1.48.0",
     "helmet": "^8.3.0",
     "ioredis": "^6.1.0",

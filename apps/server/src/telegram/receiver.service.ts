@@ -49,6 +49,7 @@ export class TelegramReceiver
     if (this.env.values.BOT_MODE === 'webhook') {
       await bot.api.setWebhook(this.env.values.WEBHOOK_URL!, {
         secret_token: this.env.values.WEBHOOK_SECRET,
+        max_connections: 1,
         allowed_updates: [...allowedUpdates],
         drop_pending_updates: false,
       });

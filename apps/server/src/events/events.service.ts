@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
+import { z } from 'zod';
 import { eventInputSchema } from '@refbot/shared';
 import { Prisma, type Event } from '../generated/prisma/client';
 import { PrismaService } from '../infra/prisma.service';
@@ -78,6 +79,7 @@ export class EventsService {
   }
 
   async edit(id: string, body: unknown) {
+    const changes = parseInput(z.record(z.unknown()), body);
     return this.locked(id, async (tx, event) => {
       if (!['draft', 'scheduled'].includes(event.status))
         throw new ConflictException(
@@ -91,7 +93,7 @@ export class EventsService {
         winnerCount: event.winnerCount,
         prizeText: event.prizeText,
         useJoinRequests: event.useJoinRequests,
-        ...(typeof body === 'object' && body !== null ? body : {}),
+        ...changes,
       });
       if (Date.parse(input.startsAt) < this.clock.now().getTime() - 60000)
         throw new ConflictException('Start time must be now or in the future.');

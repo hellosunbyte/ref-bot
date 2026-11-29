@@ -1,0 +1,20 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "experimentalDecorators": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "noEmit": true
+  },
+  "include": [
+    "apps/server/test/**/*.ts",
+    "apps/**/src/**/*.test.ts",
+    "apps/tma/src/vite-env.d.ts",
+    "packages/**/*.test.ts",
+    "e2e/**/*.ts",
+    "*.config.ts"
+  ]
+}

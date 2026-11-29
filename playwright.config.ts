@@ -13,7 +13,7 @@ export default defineConfig({
       name: 'desktop',
       use: {
         ...devices['Desktop Chrome'],
-        channel: 'chrome',
+        channel: process.env.CI ? undefined : 'chrome',
         viewport: { width: 1440, height: 1000 },
       },
     },
@@ -22,7 +22,7 @@ export default defineConfig({
       use: {
         ...devices['Pixel 7'],
         defaultBrowserType: 'chromium',
-        channel: 'chrome',
+        channel: process.env.CI ? undefined : 'chrome',
       },
     },
   ],

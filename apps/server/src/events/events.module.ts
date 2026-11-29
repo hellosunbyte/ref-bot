@@ -36,9 +36,11 @@ export class ChatAdminGuard implements CanActivate {
       .switchToHttp()
       .getRequest<Request & { identity: TelegramIdentity }>();
     let chatId: bigint;
-    if (request.params.chatId)
+    if (request.params.chatId) {
       chatId = BigInt(parseInput(telegramIdSchema, request.params.chatId));
-    else {
+      if (!(await this.db.chat.count({ where: { id: chatId } })))
+        throw new NotFoundException('Community not found.');
+    } else {
       const event = await this.db.event.findUnique({
         where: { id: parseInput(uuidSchema, request.params.id) },
       });

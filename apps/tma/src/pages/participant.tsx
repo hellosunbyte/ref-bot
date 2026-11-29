@@ -179,7 +179,9 @@ export function Participant() {
                 ? 'Every friend who joins through your link and stays counts toward your score.'
                 : e.status === 'scheduled'
                   ? 'Your personal link will be available when the event starts.'
-                  : 'New invites are closed. Your existing referrals can still complete their stay checks.'}
+                  : e.status === 'cancelled'
+                    ? 'This event was cancelled. No winners will be selected.'
+                    : 'New invites are closed. Your existing referrals can still complete their stay checks.'}
             </p>
             {inviteLink && (
               <>
