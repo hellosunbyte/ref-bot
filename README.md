@@ -7,7 +7,8 @@ An admin adds the bot to their group or channel and starts an invite event.
 Every member can get a personal invite link, each join through it is
 attributed to them, and the admin follows the results in a Telegram Mini App.
 
-> Status: design phase. See [ARCHITECTURE.md](ARCHITECTURE.md) for the design.
+> Status: implementation in progress. See [DEVELOPMENT.md](DEVELOPMENT.md) for
+> setup and milestone progress, and [ARCHITECTURE.md](ARCHITECTURE.md) for the design.
 
 ## Features (planned)
 
@@ -39,11 +40,11 @@ attributed to them, and the admin follows the results in a Telegram Mini App.
 - TypeScript, NestJS, grammY
 - Postgres (Prisma), Redis (BullMQ)
 - React + Vite Mini App with `@telegram-apps/sdk-react`
-- pnpm workspaces
+- Bun workspaces (Node 22 server runtime)
 
 ## Getting started
 
-Not implemented yet. Setup instructions will be added with the first code.
+See [DEVELOPMENT.md](DEVELOPMENT.md) for local setup, commands, and feature workflow.
 
 ## Documentation
 

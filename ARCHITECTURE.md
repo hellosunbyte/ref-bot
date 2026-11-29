@@ -356,7 +356,7 @@ One React app. The view depends on `startapp` and the user's role.
 | Database | Postgres with Prisma |
 | Queue and cache | Redis with BullMQ |
 | Mini App | React, Vite, `@telegram-apps/sdk-react`, TanStack Query |
-| Repo | pnpm workspaces |
+| Repo | Bun workspaces |
 
 ### Repository layout (planned)
 

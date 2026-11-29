@@ -14,7 +14,7 @@ concept the MVP uses.
 6. [Concepts 4: data (Postgres, Prisma)](#6-concepts-4-data)
 7. [Concepts 5: Redis and BullMQ](#7-concepts-5-redis-and-bullmq)
 8. [Concepts 6: the frontend (React, Vite, TanStack Query)](#8-concepts-6-the-frontend)
-9. [Concepts 7: tooling (pnpm, Docker, env, CI)](#9-concepts-7-tooling)
+9. [Concepts 7: tooling (Bun, Docker, env, CI)](#9-concepts-7-tooling)
 10. [Repository layout and module design](#10-repository-layout-and-module-design)
 11. [Data model](#11-data-model)
 12. [Core flows, step by step](#12-core-flows-step-by-step)
@@ -689,11 +689,11 @@ validates with.
 
 ## 9. Concepts 7: tooling
 
-### 9.1 Monorepo with pnpm workspaces
+### 9.1 Monorepo with Bun workspaces
 
-A **monorepo** keeps several packages in one git repo. **pnpm workspaces**
+A **monorepo** keeps several packages in one git repo. **Bun workspaces**
 links them: `apps/tma` depends on `@ref-bot/shared` with `"workspace:*"`, and
-pnpm links the local folder instead of downloading it. One `pnpm install` at
+Bun links the local folder instead of downloading it. One `bun install` at
 the root sets up everything, and a change to shared types is immediately
 visible to both apps.
 
@@ -806,7 +806,8 @@ packages/
   shared/
     src/                          zod schemas, types, constants
 docker-compose.yml
-pnpm-workspace.yaml
+package.json                       workspaces and root scripts
+bun.lock                           exact dependency versions
 .env.example
 ```
 
@@ -1218,10 +1219,10 @@ Tips:
 
 ```bash
 docker compose up -d                 # Postgres + Redis
-pnpm install
-pnpm --filter server prisma migrate dev
-pnpm --filter server dev             # BOT_MODE=polling, no tunnel needed for the bot
-pnpm --filter tma dev                # Vite on localhost:5173
+bun install
+bun run db:migrate
+bun run dev:server                   # BOT_MODE=polling, no tunnel needed for the bot
+bun run dev:tma                      # Vite on localhost:5173
 cloudflared tunnel --url http://localhost:5173   # public HTTPS URL for the Mini App
 ```
 
@@ -1264,7 +1265,7 @@ Each milestone ends with something you can try in Telegram.
 
 ### M0. Repository and tooling
 
-- [ ] pnpm workspace with `apps/server`, `apps/tma`, `packages/shared`
+- [x] Bun workspace with `apps/server`, `apps/tma`, `packages/shared`
 - [ ] TypeScript strict, ESLint, Prettier
 - [ ] `docker-compose.yml` for Postgres and Redis; `.env.example`
 - [ ] GitHub Actions: typecheck, lint, test, build
