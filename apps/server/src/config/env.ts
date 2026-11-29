@@ -9,8 +9,20 @@ export const envSchema = z
       .enum(['development', 'test', 'production'])
       .default('development'),
     PORT: z.coerce.number().int().min(1).max(65535).default(3000),
-    DATABASE_URL: z.string().url(),
-    REDIS_URL: z.string().url(),
+    DATABASE_URL: z
+      .string()
+      .url()
+      .refine(
+        (url) => /^postgres(?:ql)?:\/\//.test(url),
+        'Use a PostgreSQL connection URL.',
+      ),
+    REDIS_URL: z
+      .string()
+      .url()
+      .refine(
+        (url) => /^rediss?:\/\//.test(url),
+        'Use a Redis connection URL.',
+      ),
     BOT_TOKEN: z.string().regex(/^\d+:[\w-]+$/, 'Set a valid BotFather token.'),
     BOT_USERNAME: z.string().regex(/^[A-Za-z0-9_]+$/),
     TMA_SHORT_NAME: z
@@ -18,8 +30,16 @@ export const envSchema = z
       .regex(/^[A-Za-z0-9_]+$/)
       .default('app'),
     BOT_MODE: z.enum(['polling', 'webhook', 'disabled']).default('polling'),
-    TMA_ORIGIN: z.string().url(),
-    WEBHOOK_URL: z.string().optional(),
+    TMA_ORIGIN: z
+      .string()
+      .url()
+      .refine(
+        (url) => /^https?:\/\//.test(url),
+        'Use an HTTP or HTTPS Mini App origin.',
+      )
+      .transform((url) => new URL(url).origin),
+    TMA_DIST: z.string().optional(),
+    WEBHOOK_URL: z.string().url().or(z.literal('')).optional(),
     WEBHOOK_SECRET: z.string().default(''),
     AUTH_MAX_AGE_SECONDS: z.coerce
       .number()
@@ -59,6 +79,13 @@ export const envSchema = z
 
 export type Environment = z.infer<typeof envSchema>;
 
+export class EnvironmentError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'EnvironmentError';
+  }
+}
+
 @Injectable()
 export class EnvService {
   readonly values: Environment;
@@ -68,7 +95,7 @@ export class EnvService {
     const parsed = envSchema.safeParse(process.env);
     // Report the missing field names without ever printing their secret values.
     if (!parsed.success) {
-      throw new Error(
+      throw new EnvironmentError(
         `Invalid environment: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`,
       );
     }

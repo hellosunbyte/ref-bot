@@ -4,7 +4,16 @@ This document describes how ref-bot is designed: the components, how invite
 attribution works on top of the Telegram Bot API, the data model, anti-fraud,
 and the event lifecycle.
 
-Status: design draft. Nothing here is implemented yet.
+Status: long-term design reference. The MVP is implemented; see DEVELOPMENT.md
+for the code's current behavior and OPERATIONS.md for deployment and recovery.
+
+**Implemented MVP profile:** one open event per chat, SQL leaderboards, top-N
+winners, automatic join-request approval, and a one-hour configurable auth
+lifetime. Telegram updates and outgoing actions are durable Postgres records;
+one BullMQ sweep discovers due work every five seconds. Redis is not the source
+of truth for update deduplication. Anti-fraud scoring, review, raffles, export,
+payments, and TON remain later features. The schema in `apps/server/prisma/`
+is authoritative; the examples below describe the broader design.
 
 ## 1. Overview
 
@@ -62,8 +71,8 @@ modes, so it can be deployed as one process at first and split later.
   **does not** deliver `chat_member` by default.
 - The webhook is registered with a `secret_token`. Every request is checked
   against the `X-Telegram-Bot-Api-Secret-Token` header.
-- Telegram retries failed webhook deliveries, so updates are deduplicated by
-  `update_id` (Redis key with a TTL).
+- Telegram retries failed webhook deliveries. The implemented MVP deduplicates
+  by `update_id` in a durable Postgres inbox before acknowledging delivery.
 
 ### 2.2 Attribution mechanism
 
@@ -167,7 +176,7 @@ Every API request carries the raw `Telegram.WebApp.initData` in an
 
 1. validates the hash: `secret = HMAC_SHA256(key="WebAppData", bot_token)`,
    `hash = HMAC_SHA256(key=secret, data_check_string)`,
-2. rejects `auth_date` older than 24 hours,
+2. rejects `auth_date` older than the configured limit (one hour by default),
 3. upserts `tg_user` from the `user` field.
 
 The client is never trusted for identity or role.
@@ -325,9 +334,10 @@ stateDiagram-v2
 Referrals made before `ends_at` can still be verified after the event ends, so
 finalization waits until the last stay check is done.
 
-`chat_member` updates where a user leaves mark the referral as `left`
-immediately. The stay check job is the safety net for updates missed during
-downtime.
+`chat_member` leave timestamps determine whether the minimum stay was completed.
+A pre-deadline departure marks credit `left`; a later departure keeps earned
+credit. Finalized winner snapshots are stable. The stay check is a safety net
+for missing updates, subject to Telegram's limited delivery history.
 
 ## 7. Mini App
 

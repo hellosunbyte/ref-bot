@@ -4,6 +4,20 @@ As of 2026-11-23. Companion to [ARCHITECTURE.md](ARCHITECTURE.md), which holds
 the long-term design. This file is the build plan for the MVP and teaches every
 concept the MVP uses.
 
+**Implementation update (2026-11-29):** the MVP is now implemented. This remains
+the original learning guide; [DEVELOPMENT.md](DEVELOPMENT.md) records feature
+milestones and [OPERATIONS.md](OPERATIONS.md) covers actual setup and recovery.
+The checked-in source and migrations are authoritative. Notable changes:
+
+- Bun workspaces replace pnpm; Node 22 runs the backend.
+- Prisma 7 uses `prisma.config.ts`, the generated `prisma-client`, and the pg adapter.
+- Postgres inbox/outbox records make updates and external actions recoverable.
+- A five-second BullMQ sweep finds due work from database timestamps instead of
+  relying on an individual delayed job for every event and referral.
+- Authentication defaults to one hour. Equal scores use the time credit was
+  earned, rather than when a delayed worker happened to run.
+- Live Telegram acceptance and production deployment await bot/hosting setup.
+
 ## Contents
 
 1. [Scope and how to read this](#1-scope-and-how-to-read-this)
@@ -342,7 +356,7 @@ The check, in words:
 5. Compare `expected` with `hash` using a **constant-time** comparison
    (`crypto.timingSafeEqual`), so an attacker can't learn the hash one byte at
    a time by measuring response times.
-6. Reject if `auth_date` is older than your limit (we use 24 hours), so a
+6. Reject if `auth_date` is older than your limit (one hour by default), so a
    leaked string can't be replayed forever.
 
 Don't hand-roll this in production. Use `@telegram-apps/init-data-node`'s
@@ -605,6 +619,10 @@ immediately.
 e**X**ist, with a one-day expiry. It returns OK the first time and nothing
 after that. One atomic command, so two copies of an update can't both win.
 
+This protects the claim, not completion. If processing crashes after the key is
+set, a retry is suppressed. The implemented bot therefore uses a Postgres inbox
+with separate received and processed states; Redis is not its dedup authority.
+
 ### 7.4 Queues and jobs
 
 Some work must happen later: check in 48 hours whether a user is still in the
@@ -620,7 +638,7 @@ restarts.
 - **Worker / processor:** code that takes jobs from the queue and runs them.
 - **Delayed job:** `queue.add('stayCheck', data, { delay: ms })` runs no
   earlier than the delay.
-- **Job id:** giving a job a fixed id (`stay:<referralId>`) makes adding it
+- **Job id:** giving a job a fixed id (`stay-<referralId>`) makes adding it
   twice a no-op. This is dedup for jobs.
 - **Retries with backoff:** if a job throws (Telegram is down), BullMQ retries
   it after 1 s, 2 s, 4 s... up to a limit.
@@ -820,6 +838,10 @@ pure functions over plain data, which makes it the easiest code to test.
 
 ## 11. Data model
 
+The schema below explains the original model. For runnable Prisma 7 syntax,
+explicit column mappings, inbox/outbox tables, and SQL constraints, use
+`apps/server/prisma/schema.prisma` and its migrations.
+
 ```prisma
 generator client {
   provider = "prisma-client-js"   // check the generator syntax for your Prisma major version
@@ -1008,7 +1030,7 @@ in one transaction.
    `startsAt` not in the past, `minStayHours >= 1`.
 3. `POST /events/:id/publish` re-checks admin status **live** (no cache), sets
    `scheduled`, and adds two delayed jobs: `event.start` at `startsAt` and
-   `event.end` at `endsAt`, with job ids `start:<eventId>` and `end:<eventId>`.
+   `event.end` at `endsAt`, with job ids `start-<eventId>` and `end-<eventId>`.
    The partial unique index rejects a second open event in the same chat.
 4. If `startsAt` is now or earlier, the start job runs immediately.
 
@@ -1018,7 +1040,7 @@ in one transaction.
    `https://t.me/<bot>/<app>?startapp=e_<shortId>`, then tries to pin it.
 2. A member taps the button. The Mini App opens with `start_param = e_<shortId>`
    and routes to `/e/<shortId>`.
-3. `POST /events/:shortId/link`:
+3. `POST /e/:shortId/link`:
     1. guard validates `initData` and upserts `TgUser`,
     2. event must be `active`,
     3. `getChatMember(chat, user)` must show a current member,
@@ -1052,7 +1074,7 @@ sequenceDiagram
     B->>S: recordJoin(chatId, user, inviteLink?)
     S->>DB: referral -> pending_stay, joinedAt = now
     S->>DB: upsert chat_member_seen
-    S->>Q: add stayCheck (delay = minStay, jobId = stay:<referralId>)
+    S->>Q: add stayCheck (delay = minStay, jobId = stay-<referralId>)
 ```
 
 Details that matter:
@@ -1162,7 +1184,7 @@ participants.
 - [ ] Webhook rejects requests without the correct
       `X-Telegram-Bot-Api-Secret-Token`.
 - [ ] Every API route except `/telegram/webhook` and `/health` is behind
-      `TmaAuthGuard`; `auth_date` older than 24 h is rejected.
+      `TmaAuthGuard`; `auth_date` older than the configured limit is rejected.
 - [ ] Never trust ids sent in a body for identity; the user is always the one
       from verified `initData`.
 - [ ] Authorization per resource: `ChatAdminGuard` checks the user is an admin
@@ -1276,7 +1298,7 @@ Learn: 9.1 to 9.6, 5.1. Done when CI is green on an empty app.
 
 - [ ] Nest app with ConfigModule and zod env validation
 - [ ] `BotService` with grammY, polling in dev, auto-retry and throttler
-- [ ] `/start` replies; dedup middleware with Redis `SET NX`
+- [ ] `/start` replies; durable Postgres update inbox
 - [ ] Webhook controller with the secret check (tested locally with a fake request)
 
 Learn: 3.1 to 3.4, 3.10, 5.2 to 5.4, 7.3. Done when the dev bot answers

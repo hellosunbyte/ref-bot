@@ -10,7 +10,7 @@
     "dev:server": "bun run --filter @refbot/shared build && bun run --filter @refbot/server dev",
     "dev:tma": "bun run --filter @refbot/shared build && bun run --filter @refbot/tma dev",
     "build": "bun run --filter @refbot/shared build && bun run --filter @refbot/server build && bun run --filter @refbot/tma build",
-    "typecheck": "bun run --filter @refbot/shared build && bun run --filter '*' typecheck",
+    "typecheck": "bun run --filter @refbot/shared build && bun run --filter '*' typecheck && tsc -p tsconfig.test.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:integration": "vitest run --config vitest.integration.config.ts",
@@ -18,10 +18,11 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check": "bun run lint && bun run typecheck && bun run test && bun run build",
+    "check": "bun run format:check && bun run lint && bun run typecheck && bun run test && bun run build",
     "db:generate": "bun run --filter @refbot/server db:generate",
     "db:migrate": "bun run --filter @refbot/server db:migrate",
-    "db:deploy": "bun run --filter @refbot/server db:deploy"
+    "db:deploy": "bun run --filter @refbot/server db:deploy",
+    "diagnose": "bun run --filter @refbot/server diagnose"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",

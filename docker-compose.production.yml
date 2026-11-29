@@ -1,0 +1,17 @@
+# Use managed Postgres/Redis URLs in the production .env. This file runs only
+# the application, leaving database lifecycle and backups with their provider.
+services:
+  app:
+    build:
+      context: .
+      args:
+        VITE_BOT_USERNAME: ${VITE_BOT_USERNAME:-}
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-}
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      BOT_MODE: webhook
+    ports:
+      - '127.0.0.1:3000:3000'
+    restart: unless-stopped
+    stop_grace_period: 90s

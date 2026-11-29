@@ -10,6 +10,16 @@ const local = {
 };
 
 describe('startup configuration', () => {
+  it('rejects non-web Mini App URLs and normalizes a trailing slash', () => {
+    expect(
+      envSchema.safeParse({ ...local, TMA_ORIGIN: 'ftp://example.com' })
+        .success,
+    ).toBe(false);
+    expect(
+      envSchema.parse({ ...local, TMA_ORIGIN: 'https://example.com/' })
+        .TMA_ORIGIN,
+    ).toBe('https://example.com');
+  });
   it('allows local polling and gives authentication a one-hour lifetime', () => {
     expect(envSchema.parse(local).AUTH_MAX_AGE_SECONDS).toBe(3600);
   });

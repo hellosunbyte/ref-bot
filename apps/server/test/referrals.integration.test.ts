@@ -93,6 +93,21 @@ afterAll(async () => {
 });
 
 describe('personal links and referral attribution', () => {
+  it('corrects a stay check when delayed leave evidence proves the member left too soon', async () => {
+    await referrals.record(chatId, user, now, 'join', inviteLink);
+    await db.referral.updateMany({
+      where: { eventId },
+      data: {
+        status: 'verified',
+        verifiedAt: new Date(now.getTime() + 86400000),
+      },
+    });
+    await referrals.leave(chatId, user.id, new Date(now.getTime() + 1000));
+    expect(await db.referral.findFirst({ where: { eventId } })).toMatchObject({
+      status: 'left',
+      verifiedAt: null,
+    });
+  });
   it('creates one Telegram link under concurrent repeated requests', async () => {
     const results = await Promise.all([
       links.getLink('referral-tests', 8203),

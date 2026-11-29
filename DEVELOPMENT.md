@@ -48,6 +48,25 @@ the bot token in a `VITE_` variable: those variables are public browser code.
 - M4 — Responsive Mini App: community overview, event forms, live dashboard,
   participant links and rankings, native share cards, final winners, error and
   empty states, dark theme, and desktop/mobile browser tests.
+- M5 — Production Docker image and same-origin UI/API hosting, Telegram-compatible
+  security headers, structured redacted logs, diagnostics, startup catch-up,
+  recovery tests, typed test code, full CI, and deployment/runbook documentation.
+
+These feature milestones group the original M0–M9 build plan by PR. The complete
+MVP implementation is present. Live Telegram acceptance and deployment to a real
+host are pending configuration, rather than being claimed as tested.
+
+## Review order
+
+1. `feature/database-auth` — PR #2, database and authentication.
+2. `feature/telegram-referrals` — PR #3, links and attribution.
+3. `feature/event-lifecycle` — PR #4, event API and workers.
+4. `feature/mini-app` — PR #5, admin and participant UI.
+5. `feature/production-hardening` — deployment, recovery, diagnostics, and docs.
+
+Each branch includes its parent. Use each PR's base comparison to review only
+the new feature. Merge in order and retarget the next PR to `dev`; merge commits
+preserve the stack cleanly. See `OPERATIONS.md` for runtime behavior and limits.
 
 The Mini App uses Telegram's official JavaScript bridge directly. Browser
 builds use the shared package's `module` entry; Node uses its compiled `main`.

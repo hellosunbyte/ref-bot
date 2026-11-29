@@ -1,21 +1,14 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
-import helmet from 'helmet';
 import { EnvService } from './config/env';
-import { ApiExceptionFilter, JsonInterceptor } from './common/http';
+import { configureHttp } from './common/setup-http';
+import { JsonLogger } from './common/json-logger';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
-  app.setGlobalPrefix('api');
+  const app = await NestFactory.create(AppModule, { logger: new JsonLogger() });
   const env = app.get(EnvService).values;
-  app.use(helmet());
-  app.enableCors({
-    origin: env.TMA_ORIGIN,
-    allowedHeaders: ['Authorization', 'Content-Type'],
-  });
-  app.useGlobalFilters(new ApiExceptionFilter());
-  app.useGlobalInterceptors(new JsonInterceptor());
+  configureHttp(app, env);
   app.enableShutdownHooks();
   await app.listen(env.PORT, '0.0.0.0');
 }
