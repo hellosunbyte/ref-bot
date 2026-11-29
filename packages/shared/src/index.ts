@@ -29,3 +29,74 @@ export const eventStatuses = [
 export type EventStatus = (typeof eventStatuses)[number];
 
 export type ApiError = { error: { code: string; message: string } };
+
+// Response types describe JSON: dates and Telegram IDs arrive as strings.
+export interface ChatView {
+  id: string;
+  title: string;
+  type: string;
+  username: string | null;
+  botStatus: string;
+  canInvite: boolean;
+  canPost: boolean;
+}
+export interface EventView extends EventInput {
+  id: string;
+  shortId: string;
+  chatId: string;
+  status: EventStatus;
+  cutoffAt: string;
+  createdAt: string;
+  finalizedAt: string | null;
+  chat: ChatView;
+  _count: { participants: number; referrals: number };
+}
+export interface PublicEvent {
+  shortId: string;
+  title: string;
+  status: EventStatus;
+  startsAt: string;
+  endsAt: string;
+  cutoffAt: string;
+  minStayHours: number;
+  winnerCount: number;
+  prizeText: string;
+  chat: Pick<ChatView, 'title' | 'username' | 'type' | 'botStatus'>;
+  winners: WinnerView[];
+}
+export interface LeaderboardRow {
+  participantId: string;
+  userId: string;
+  name: string;
+  username: string | null;
+  rank: number;
+  verified: number;
+  pending: number;
+  left: number;
+  rejected: number;
+  reachedAt: string | null;
+}
+export interface WinnerView {
+  userId: string;
+  name: string;
+  rank: number;
+  verifiedCount: number;
+}
+export interface MyStats {
+  inviteLink: string | null;
+  rank: number | null;
+  verified: number;
+  pending: number;
+  left: number;
+  rejected: number;
+  nextPrizeDistance: number | null;
+}
+export interface EventSummary {
+  participants: number;
+  verified: number;
+  pending: number;
+  left: number;
+  rejected: number;
+  winners: WinnerView[];
+  joinsByDay: { date: string; joins: number; verified: number }[];
+}

@@ -129,29 +129,46 @@ export class ReferralsService {
     });
   }
   async leave(chatId: bigint, userId: number, at: Date) {
-    await this.db.referral.updateMany({
+    const referrals = await this.db.referral.findMany({
       where: {
         referredUserId: BigInt(userId),
         event: { chatId },
-        status: 'pending_stay',
-        joinedAt: { lte: at },
-        eligibleAt: { gt: at },
-      },
-      data: { status: 'left', leftAt: at },
-    });
-    // A busy worker may not have run the stay check yet. Telegram's leave time
-    // still proves that the member reached the deadline, so preserve credit.
-    await this.db
-      .$executeRaw`UPDATE referral SET status = 'verified', verified_at = eligible_at, left_at = ${at} WHERE status = 'pending_stay' AND referred_user_id = ${BigInt(userId)} AND eligible_at <= ${at} AND event_id IN (SELECT id FROM event WHERE chat_id = ${chatId} AND status <> 'cancelled')`;
-    // Earned credit survives later departures; leftAt records retention data.
-    await this.db.referral.updateMany({
-      where: {
-        referredUserId: BigInt(userId),
-        event: { chatId },
-        status: 'verified',
+        status: { in: ['pending_stay', 'verified'] },
         joinedAt: { lte: at },
       },
-      data: { leftAt: at },
     });
+    for (const referral of referrals)
+      await this.db.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${referral.eventId}, 0))`;
+        const event = await tx.event.findUniqueOrThrow({
+          where: { id: referral.eventId },
+        });
+        const current = await tx.referral.findUniqueOrThrow({
+          where: { id: referral.id },
+        });
+        if (
+          !['pending_stay', 'verified'].includes(current.status) ||
+          event.status === 'cancelled'
+        )
+          return;
+        if (event.status === 'finalized') {
+          await tx.referral.update({
+            where: { id: current.id },
+            data: { leftAt: at },
+          });
+          return;
+        }
+        // The event timestamp decides credit, even when the worker or update is
+        // late. Pre-deadline leave evidence can correct an optimistic stay check.
+        const earned = current.eligibleAt !== null && at >= current.eligibleAt;
+        await tx.referral.update({
+          where: { id: current.id },
+          data: {
+            status: earned ? 'verified' : 'left',
+            verifiedAt: earned ? current.eligibleAt : null,
+            leftAt: at,
+          },
+        });
+      });
   }
 }
