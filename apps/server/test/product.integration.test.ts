@@ -16,6 +16,7 @@ import { AppModule } from '../src/app.module';
 import { EnvService } from '../src/config/env';
 import { Clock } from '../src/infra/clock';
 import { PrismaService } from '../src/infra/prisma.service';
+import { RedisService } from '../src/infra/infra.module';
 import { ApiExceptionFilter, JsonInterceptor } from '../src/common/http';
 import { TelegramService } from '../src/telegram/telegram.service';
 import { TelegramReceiver } from '../src/telegram/receiver.service';
@@ -48,6 +49,12 @@ const api = {
     .fn()
     .mockResolvedValue({ invite_link: 'https://t.me/+product-test' }),
   revokeChatInviteLink: vi.fn().mockResolvedValue({}),
+  savePreparedInlineMessage: vi
+    .fn()
+    .mockResolvedValue({
+      id: 'prepared-for-authenticated-user',
+      expiration_date: 1800000000,
+    }),
   approveChatJoinRequest: vi.fn().mockResolvedValue(true),
   sendMessage: vi.fn().mockResolvedValue({ message_id: 100 }),
   pinChatMessage: vi.fn().mockResolvedValue(true),
@@ -121,6 +128,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   time = start;
+  await app.get(RedisService).client.del(`http:${adminId}`, `http:${friendId}`);
   vi.clearAllMocks();
   api.getChatMember.mockImplementation(async (_chat: string, id: number) =>
     id === 9999
@@ -159,6 +167,20 @@ afterAll(async () => {
 });
 
 describe('authenticated product API and worker lifecycle', () => {
+  it('binds a prepared share card to the authenticated participant, ignoring a forged body user ID', async () => {
+    const event = await create();
+    await db.event.update({
+      where: { id: event.id },
+      data: { status: 'active' },
+    });
+    const response = await request(app.getHttpServer())
+      .post(`/api/e/${event.shortId}/share`)
+      .set('Authorization', authorization())
+      .send({ userId: friendId })
+      .expect(201);
+    expect(response.body.id).toBe('prepared-for-authenticated-user');
+    expect(api.savePreparedInlineMessage.mock.calls[0][0]).toBe(adminId);
+  });
   it('rejects anonymous users, members managing events, and forged resource access', async () => {
     await request(app.getHttpServer()).get('/api/chats').expect(401);
     await request(app.getHttpServer())

@@ -79,6 +79,13 @@ class CommunityController {
       user.id,
     );
   }
+  @Post('e/:shortId/share')
+  share(@Param('shortId') code: string, @CurrentUser() user: TelegramIdentity) {
+    return this.participants.prepareShare(
+      parseInput(z.string().regex(/^[A-Za-z0-9_-]{1,32}$/), code),
+      user.id,
+    );
+  }
 }
 
 @Module({
